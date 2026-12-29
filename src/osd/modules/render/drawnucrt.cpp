@@ -137,6 +137,7 @@ private:
 	uint64_t            m_lines_late = 0;
 	uint64_t            m_frames_overrun = 0;
 	uint64_t            m_frames_behind = 0;
+	uint64_t            m_frames_deferred = 0;
 	uint64_t            m_frames_skipped = 0;
 };
 
@@ -188,7 +189,7 @@ renderer_nucrt::~renderer_nucrt()
 		osd_printf_verbose("nucrt: %d frames sent, %d dropped because the link was busy\n", m_frames_sent, m_frames_busy);
 		osd_printf_verbose("nucrt: %d fields had late lines (%d lines), %d of them because emulation ran past the first line; final margin %.2f ms\n",
 				m_frames_late, m_lines_late, m_frames_overrun, m_margin);
-		osd_printf_verbose("nucrt: %d fields showed an older frame than the one sent for them, %d frames skipped\n", m_frames_behind, m_frames_skipped);
+		osd_printf_verbose("nucrt: %d fields showed an older frame than the one sent for them, %d frames appeared a field or more late, %d frames skipped\n", m_frames_behind, m_frames_deferred, m_frames_skipped);
 		nucrt_status status;
 		if (m_dev && !nucrt_get_status(m_dev, &status))
 			osd_printf_verbose("nucrt: clock %+.2f ppm, within %.0f us; %d events missed, %d bad blocks\n",
@@ -476,6 +477,12 @@ void renderer_nucrt::check_shown(nucrt_field const &field)
 {
 	// the report is about the field before
 	uint32_t const shown_in = field.field - 1;
+	if (field.fields_late)
+	{
+		m_frames_deferred++;
+		osd_printf_verbose("nucrt: a frame appeared in field %d, %d fields late\n", shown_in, field.fields_late);
+	}
+
 	if (!m_sent_frame || shown_in != m_sent_field)
 		return;
 
