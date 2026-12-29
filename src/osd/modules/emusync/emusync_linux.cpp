@@ -322,3 +322,17 @@ static int drm_open(const char *dri_device, int monitor_handle)
 	osd_printf_verbose("drm_open: %s successfully opened\n", node);
 	return fd;
 }
+
+
+//============================================================
+//  emusync::osd_set_realtime - not implemented
+//============================================================
+
+bool emusync::osd_set_realtime(uint64_t period_ns)
+{
+	return false;
+}
+
+void emusync::osd_realtime_yield()
+{
+}

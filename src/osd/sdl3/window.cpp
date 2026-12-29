@@ -726,11 +726,20 @@ void sdl_window_info::update()
 
 		// see if the games video mode has changed
 		target()->compute_minimum_size(tempwidth, tempheight);
+		if (m_external_display && downcast<sdl_osd_interface &>(machine().osd()).switchres()->check_geometry_change(index()))
+			downcast<sdl_osd_interface &>(machine().osd()).switchres()->adjust_mode(index());
+
 		if (osd_dim(tempwidth, tempheight) != m_minimum_dim)
 		{
 			m_minimum_dim = osd_dim(tempwidth, tempheight);
 
-			if (!this->m_fullscreen)
+			if (m_external_display)
+			{
+				// the renderer picks up the new mode
+				if (downcast<sdl_options &>(machine().options()).changeres())
+					downcast<sdl_osd_interface &>(machine().osd()).switchres()->check_resolution_change(index(), monitor(), target(), &m_win_config);
+			}
+			else if (!this->m_fullscreen)
 			{
 				//Don't resize window without user interaction;
 				//window_resize(blitwidth, blitheight);
@@ -797,6 +806,7 @@ void sdl_window_info::update()
 int sdl_window_info::complete_create()
 {
 	osd_dim temp(0,0);
+	bool const external = !strcmp(downcast<sdl_options &>(machine().options()).video(), "nucrt");
 
 	// clear out original mode. Needed on OSX
 	if (fullscreen())
@@ -812,6 +822,11 @@ int sdl_window_info::complete_create()
 	{
 		// if we have a remembered size force the new window size to it
 		temp = m_windowed_dim;
+	}
+	else if (external)
+	{
+		// nothing is drawn in it, but it takes keyboard and mouse input
+		temp = osd_dim(320, 240);
 	}
 	else if (m_startmaximized)
 	{
@@ -992,6 +1007,15 @@ int sdl_window_info::complete_create()
 	monitor()->refresh();
 	if (fullscreen() && video_config.switchres)
 		monitor()->update_resolution(temp.width(), temp.height());
+
+	// Let switchres choose modes for the renderer's own output device. This
+	// survives recreating the window.
+	if (external && index() == 0 && !m_external_display)
+	{
+		switchres_module *const switchres = downcast<sdl_osd_interface &>(machine().osd()).switchres();
+		if (switchres->add_display(index(), monitor(), &m_win_config))
+			m_external_display = switchres->init_display(index(), monitor(), &m_win_config, target(), platform_window());
+	}
 
 	// initialize the drawing backend
 	if (renderer().create())

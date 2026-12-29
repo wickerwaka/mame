@@ -63,6 +63,19 @@ public:
 					std::function<bool(void)> get_vblank_timestamp,
 					std::function<uint64_t(void)> get_frame_counter);
 	void osd_deinit();
+
+	// For renderers that get field times from their own device
+	void set_timing_source(std::function<bool(void)> vblank_timestamp, std::function<uint64_t(void)> frame_counter = nullptr)
+	{
+		get_vblank_timestamp = std::move(vblank_timestamp);
+		get_frame_counter = std::move(frame_counter);
+	}
+
+	// Real-time scheduling for the calling thread. A period of 0 turns it off.
+	// While it is on, call osd_realtime_yield at least once per frame.
+	static bool osd_set_realtime(uint64_t period_ns);
+	static void osd_realtime_yield();
+
 	bool get_vblank_timestamp_default();
 	void reset();
 	uint64_t get_tag(enum emusync::event_tag tag);
@@ -156,7 +169,7 @@ private:
 
 	uint64_t m_frame = 0;
 	uint64_t m_this_sync_frame;
-	uint64_t m_next_sync_frame;
+	uint64_t m_next_sync_frame = 0;
 	uint64_t m_predraw_sync_wait;
 	uint64_t m_postdraw_sync_wait;
 	bool     m_missed_previous_retrace;
@@ -184,7 +197,7 @@ private:
 	int64_t  m_mean = 0;
 
 	bool     m_sleep_allowed;
-	bool     m_fullscreen;
+	bool     m_fullscreen = false;
 	bool     m_syncrefresh;              // flag: TRUE if we're currently refresh-synced
 	bool     m_syncaudio;                // flag: TRUE if audio resampling is enabled
 	bool     m_auto_framedelay;          // flag: TRUE if automatic frame delay is enabled
@@ -197,7 +210,7 @@ private:
 	uint32_t m_vactive_osd = 0;
 	uint32_t m_vtotal = 0;
 	uint32_t m_vtotal_osd = 0;
-	bool     m_interlaced;
+	bool     m_interlaced = false;
 	double   m_vactive_ratio;
 	double   m_framedelay_external = -1.0;
 

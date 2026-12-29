@@ -38,6 +38,8 @@
 # USE_TAPTUN = 1
 # USE_PCAP = 1
 # USE_QTDEBUG = 1
+# USE_NUCRT = 1
+# NUCRT_DIR = /path/to/nuCRT/host
 # NO_X11 = 1
 # NO_USE_XINPUT = 1
 # NO_USE_XINPUT_WII_LIGHTGUN_HACK = 1
@@ -741,6 +743,14 @@ endif
 
 ifdef NO_USE_PIPEWIRE
 PARAMS += --NO_USE_PIPEWIRE='$(NO_USE_PIPEWIRE)'
+endif
+
+ifdef USE_NUCRT
+PARAMS += --USE_NUCRT='$(USE_NUCRT)'
+endif
+
+ifdef NUCRT_DIR
+PARAMS += --NUCRT_DIR='$(NUCRT_DIR)'
 endif
 
 ifdef USE_QTDEBUG

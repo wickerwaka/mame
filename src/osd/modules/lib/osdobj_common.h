@@ -135,6 +135,10 @@
 #define OSDOPTION_MISTER_WINDOW         "mister_window"
 #define OSDOPTION_MISTER_FD_MARGIN      "mister_fd_margin"
 #define OSDOPTION_MISTER_INTERLACED_FB  "mister_interlaced_fb"
+#define OSDOPTION_NUCRT_OUTPUT          "nucrt_output"
+#define OSDOPTION_NUCRT_FORMAT          "nucrt_format"
+#define OSDOPTION_NUCRT_SERIAL          "nucrt_serial"
+#define OSDOPTION_NUCRT_MARGIN          "nucrt_margin"
 
 #define OSDOPTVAL_AUTO                  "auto"
 #define OSDOPTVAL_NONE                  "none"
@@ -224,6 +228,10 @@ public:
 	bool mister_window() const { return bool_value(OSDOPTION_MISTER_WINDOW); }
 	float mister_fd_margin() const { return float_value(OSDOPTION_MISTER_FD_MARGIN); }
 	bool mister_interlaced_fb() const { return bool_value(OSDOPTION_MISTER_INTERLACED_FB); }
+	const char *nucrt_output() const { return value(OSDOPTION_NUCRT_OUTPUT); }
+	const char *nucrt_format() const { return value(OSDOPTION_NUCRT_FORMAT); }
+	const char *nucrt_serial() const { return value(OSDOPTION_NUCRT_SERIAL); }
+	float nucrt_margin() const { return float_value(OSDOPTION_NUCRT_MARGIN); }
 
 	// accelerated video options
 	bool filter() const { return bool_value(OSDOPTION_FILTER); }

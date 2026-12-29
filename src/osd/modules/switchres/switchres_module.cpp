@@ -71,6 +71,16 @@ static void sr_printf_error(const char *format, ...)
 }
 
 //============================================================
+//  is_external_device - the video goes to a device of its own,
+//  not to one of the system's displays
+//============================================================
+
+static bool is_external_device(const osd_options &options)
+{
+	return strcmp(options.video(), "mister") == 0 || strcmp(options.video(), "nucrt") == 0;
+}
+
+//============================================================
 //  switchres_module::init
 //============================================================
 
@@ -88,8 +98,8 @@ void switchres_module::init(running_machine &machine)
 	#endif
 
 	// Set logging functions
-	if (strcmp(options.video(), "mister") == 0)
-		// Disable info logs for nogpu to avoid glitches
+	if (is_external_device(options))
+		// Disable info logs to avoid glitches
 		switchres().set_log_info_fn((void *)sr_printf_verbose);
 	else
 		switchres().set_log_info_fn((void *)sr_printf_info);
@@ -166,8 +176,8 @@ display_manager* switchres_module::add_display(int index, osd_monitor_info *moni
 	if (options.switchres_ini() && m_switchres->parse_config("switchres.ini"))
 		m_priority = OPTION_PRIORITY_SWITCHRES;
 
-	// Use dummy display for nogpu device
-	if (strcmp(options.video(), "mister") == 0)
+	// Use dummy display for external devices
+	if (is_external_device(options))
 		df->set_screen("dummy");
 
 	// Add a new display manager. This also parses its display#.ini
@@ -177,8 +187,8 @@ display_manager* switchres_module::add_display(int index, osd_monitor_info *moni
 	if (display->has_ini())
 		m_priority = OPTION_PRIORITY_SWITCHRES;
 
-	// Always override SR's display option with MAME's -screen option (except for -video mister)
-	if (strcmp(options.video(), "mister") != 0)
+	// Always override SR's display option with MAME's -screen option (except for external devices)
+	if (!is_external_device(options))
 		display->set_screen(std::string(monitor->devicename()).c_str());
 
 	// Finally, override SR's settings with MAME's options of higher priority
@@ -241,6 +251,12 @@ bool switchres_module::init_display(int index, osd_monitor_info *monitor, osd_wi
 		return false;
 
 	display->set_monitor_aspect(display->desktop_is_rotated()? 1.0f / monitor->aspect() : monitor->aspect());
+
+	// The monitor here is the computer's. A CRT is 4:3 unless the user says otherwise.
+	osd_options &options = downcast<osd_options &>(machine().options());
+	if (strcmp(options.video(), "nucrt") == 0 && strcmp(options.aspect(), OSDOPTVAL_AUTO) == 0 && strcmp(options.aspect(index), OSDOPTVAL_AUTO) == 0)
+		display->set_monitor_aspect(4.0f / 3.0f);
+
 	get_game_info(display, target);
 
 	osd_printf_verbose("Switchres: get_mode(%d) %d %d %f %f\n", index, width(index), height(index), refresh(index), display->monitor_aspect());

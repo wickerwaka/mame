@@ -140,6 +140,10 @@ void sdl_osd_interface::extract_video_config()
 	if (machine().debug_flags & DEBUG_FLAG_OSD_ENABLED)
 		video_config.windowed = true;
 
+	// the picture goes to the board, and the window is only there for input
+	if (!strcmp(options().video(), "nucrt"))
+		video_config.windowed = true;
+
 	video_config.switchres     = options().switch_res();
 	video_config.centerh       = options().centerh();
 	video_config.centerv       = options().centerv();

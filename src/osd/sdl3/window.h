@@ -116,6 +116,9 @@ private:
 	// rendering info
 	osd_event           m_rendered_event;
 
+	// Switchres display for a renderer that drives its own output device
+	bool                m_external_display = false;
+
 	// Original display_mode
 	SDL_DisplayMode     m_original_mode;
 

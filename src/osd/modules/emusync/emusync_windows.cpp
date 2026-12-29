@@ -293,3 +293,17 @@ bool get_video_data(uint32_t *vactive, uint32_t *vtotal)
 	}
 	return false;
 }
+
+
+//============================================================
+//  emusync::osd_set_realtime - not implemented
+//============================================================
+
+bool emusync::osd_set_realtime(uint64_t period_ns)
+{
+	return false;
+}
+
+void emusync::osd_realtime_yield()
+{
+}

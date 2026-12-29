@@ -150,6 +150,7 @@ function osdmodulesbuild()
 		MAME_DIR .. "src/osd/modules/render/drawsdl3accel.cpp",
 		MAME_DIR .. "src/osd/modules/render/drawsdl3soft.cpp",
 		MAME_DIR .. "src/osd/modules/render/drawnogpu.cpp",
+		MAME_DIR .. "src/osd/modules/render/drawnucrt.cpp",
 		MAME_DIR .. "src/osd/modules/render/render_module.h",
 		MAME_DIR .. "src/osd/modules/sound/coreaudio_sound.cpp",
 		MAME_DIR .. "src/osd/modules/sound/js_sound.cpp",
@@ -342,6 +343,15 @@ function osdmodulesbuild()
 	 else
 		buildoptions {
 			backtick(pkgconfigcmd() .. " --cflags libpipewire-0.3"),
+		}
+	end
+
+	if _OPTIONS["USE_NUCRT"]=="1" then
+		defines {
+			"USE_NUCRT",
+		}
+		includedirs {
+			path.join(_OPTIONS["NUCRT_DIR"], "include"),
 		}
 	end
 
@@ -616,6 +626,34 @@ function osdmodulestargetconf()
 		addlibfromstring(str)
 		addoptionsfromstring(str)
 	end
+
+	if _OPTIONS["USE_NUCRT"]=="1" then
+		linkoptions {
+			path.join(_OPTIONS["NUCRT_DIR"], "libnucrt.a"),
+		}
+		local str = backtick(pkgconfigcmd() .. " --libs libusb-1.0")
+		addlibfromstring(str)
+		addoptionsfromstring(str)
+	end
+end
+
+
+newoption {
+	trigger = "USE_NUCRT",
+	description = "Include nuCRT video output",
+	allowed = {
+		{ "0",  "Don't include nuCRT video output" },
+		{ "1",  "Include nuCRT video output (needs NUCRT_DIR and libusb 1.0)" },
+	},
+}
+
+newoption {
+	trigger = "NUCRT_DIR",
+	description = "Absolute path of the host directory of the nuCRT repository, with libnucrt built",
+}
+
+if _OPTIONS["USE_NUCRT"]=="1" and not _OPTIONS["NUCRT_DIR"] then
+	error("USE_NUCRT=1 needs NUCRT_DIR")
 end
 
 
