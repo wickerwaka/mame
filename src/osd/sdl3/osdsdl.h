@@ -168,6 +168,8 @@ public:
 
 	virtual void process_events() override;
 
+	void extract_video_config();
+
 private:
 	enum
 	{
@@ -182,7 +184,6 @@ private:
 
 	virtual void osd_exit() override;
 
-	void extract_video_config();
 	void output_oslog(const char *buffer);
 
 	void process_window_event(SDL_Event const &event);

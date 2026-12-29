@@ -401,6 +401,10 @@ project ("osd_" .. _OPTIONS["osd"])
 			MAME_DIR .. "src/osd/modules/emusync/emusync_linux.cpp",
 			MAME_DIR .. "src/osd/modules/render/drawkmsraw.cpp",
 		}
+	elseif _OPTIONS["targetos"]=="macosx" then
+		files {
+			MAME_DIR .. "src/osd/modules/emusync/emusync_macosx.cpp",
+		}
 	end
 
 
