@@ -818,15 +818,15 @@ int sdl_window_info::complete_create()
 		if (video_config.switchres)
 			temp = pick_best_mode();
 	}
-	else if (m_windowed_dim.width() > 0)
-	{
-		// if we have a remembered size force the new window size to it
-		temp = m_windowed_dim;
-	}
 	else if (external)
 	{
 		// nothing is drawn in it, but it takes keyboard and mouse input
 		temp = osd_dim(320, 240);
+	}
+	else if (m_windowed_dim.width() > 0)
+	{
+		// if we have a remembered size force the new window size to it
+		temp = m_windowed_dim;
 	}
 	else if (m_startmaximized)
 	{

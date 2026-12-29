@@ -90,6 +90,7 @@ private:
 	void update_realtime();
 	bool register_field();
 	void adjust_margin(nucrt_field const &field);
+	void check_shown(nucrt_field const &field);
 	void submit(bool synced);
 
 	emusync &           m_sync;
@@ -118,6 +119,10 @@ private:
 	bool                m_have_newest = false;
 	bool                m_have_passed = false;
 
+	uint32_t            m_sent_field = 0;           // the last one a frame was sent for
+	uint32_t            m_sent_frame = 0;           // its number
+	int                 m_behind[2] = { 0, 0 };     // reports in a row of an older frame, by parity
+	int64_t             m_sent_ahead = 0;           // ns from then to its first line
 	uint32_t            m_overrun_field = 0;        // no margin would have saved it
 	double              m_margin = 1.0;             // ms
 	double              m_margin_min = MARGIN_FLOOR;
@@ -130,6 +135,9 @@ private:
 	uint64_t            m_frames_busy = 0;
 	uint64_t            m_frames_late = 0;
 	uint64_t            m_lines_late = 0;
+	uint64_t            m_frames_overrun = 0;
+	uint64_t            m_frames_behind = 0;
+	uint64_t            m_frames_skipped = 0;
 };
 
 
@@ -178,7 +186,13 @@ renderer_nucrt::~renderer_nucrt()
 	if (m_frames_sent)
 	{
 		osd_printf_verbose("nucrt: %d frames sent, %d dropped because the link was busy\n", m_frames_sent, m_frames_busy);
-		osd_printf_verbose("nucrt: %d fields had late lines (%d lines), final margin %.2f ms\n", m_frames_late, m_lines_late, m_margin);
+		osd_printf_verbose("nucrt: %d fields had late lines (%d lines), %d of them because emulation ran past the first line; final margin %.2f ms\n",
+				m_frames_late, m_lines_late, m_frames_overrun, m_margin);
+		osd_printf_verbose("nucrt: %d fields showed an older frame than the one sent for them, %d frames skipped\n", m_frames_behind, m_frames_skipped);
+		nucrt_status status;
+		if (m_dev && !nucrt_get_status(m_dev, &status))
+			osd_printf_verbose("nucrt: clock %+.2f ppm, within %.0f us; %d events missed, %d bad blocks\n",
+					status.clock_ppm, status.clock_error_ns / 1e3, status.events_missed, status.blocks_bad);
 	}
 	close_device();
 }
@@ -342,6 +356,8 @@ bool renderer_nucrt::set_mode(modeline const &mode)
 	m_sync.set_vratio(m_height, mode.vtotal);
 	m_sync.set_interlace(m_interlace);
 	m_have_newest = m_have_passed = false;
+	m_sent_frame = 0;
+	m_behind[0] = m_behind[1] = 0;
 
 	nucrt_field field = {};
 	nucrt_last_field(m_dev, &field);    // fails if none has been reported yet
@@ -403,6 +419,7 @@ bool renderer_nucrt::register_field()
 		m_newest = field;
 		m_have_newest = true;
 		adjust_margin(field);
+		check_shown(field);
 	}
 
 	if (m_newest.active_ns <= nucrt_now())
@@ -427,6 +444,15 @@ void renderer_nucrt::adjust_margin(nucrt_field const &field)
 	{
 		m_frames_late++;
 		m_lines_late += field.late_lines;
+		if (field.field - 1 == m_sent_field)
+		{
+			if (m_sent_ahead < 0)
+				m_frames_overrun++;
+			osd_printf_verbose("nucrt: field %d had %d late lines: sent %.2f ms before its first line with a margin of %.2f, first data at line %d\n",
+					m_sent_field, field.late_lines, m_sent_ahead / 1e6, m_margin, field.first_data_line);
+		}
+		else
+			osd_printf_verbose("nucrt: field %d had %d late lines, and the next frame sent was for field %d\n", field.field - 1, field.late_lines, m_sent_field);
 
 		// the report is about the field before
 		if (field.field - 1 != m_overrun_field)
@@ -441,6 +467,26 @@ void renderer_nucrt::adjust_margin(nucrt_field const &field)
 		m_margin -= (m_margin - m_margin_floor) * 0.002;
 	}
 	m_sync.set_fd_margin(m_margin);
+}
+
+// The board shows one new frame per field. If two are waiting, the older one
+// goes first and every later frame queues behind it, a whole field late for
+// good. No lines are late then, so compare the frame numbers instead.
+void renderer_nucrt::check_shown(nucrt_field const &field)
+{
+	// the report is about the field before
+	uint32_t const shown_in = field.field - 1;
+	if (!m_sent_frame || shown_in != m_sent_field)
+		return;
+
+	int &behind = m_behind[m_interlace ? shown_in & 1 : 0];
+	if (field.shown_frame && int32_t(field.shown_frame - m_sent_frame) < 0)
+	{
+		m_frames_behind++;
+		behind++;
+	}
+	else
+		behind = std::min(behind, 0);
 }
 
 // Normal threads wake milliseconds late, on macOS at least. Loading can keep
@@ -501,6 +547,12 @@ int renderer_nucrt::draw(const int update)
 	bool const synced = m_sync.handle_throttle() && window().machine().video().throttled();
 	m_sync.predraw_sync();
 	submit(synced);
+
+	// Handling window events can take over 10 ms on macOS while the mouse
+	// pointer is over the window. Do it now, while there is time to spare, so
+	// that little is left for the update just before the next frame is emulated.
+	window().machine().osd().input_update(false);
+
 	m_sync.postdraw_sync();
 
 	// Never go a whole second without sleeping, or macOS takes real-time
@@ -537,6 +589,23 @@ void renderer_nucrt::submit(bool synced)
 		if (line >= field_lines / 2)
 			field++;
 
+		// Leave a field without a new frame rather than fall behind for good
+		int &behind = m_behind[m_interlace ? field & 1 : 0];
+		if ((m_sent_frame && int32_t(field - m_sent_field) <= 0) || behind >= 2)
+		{
+			if (behind >= 2)
+				behind = -2;    // give the next reports time to show it
+			m_frames_skipped++;
+			return;
+		}
+
+		uint64_t active;
+		if (!nucrt_time_of(m_dev, field, 0, &active))
+		{
+			m_sent_field = field;
+			m_sent_ahead = int64_t(active - nucrt_now());
+		}
+
 		// One frame that took far too long says nothing about the margin
 		if (line * m_line_ns > MARGIN_CAP * 1e6)
 			m_overrun_field = field;
@@ -544,10 +613,10 @@ void renderer_nucrt::submit(bool synced)
 		if (m_interlace)
 		{
 			int const second = (m_newest.second_field ? 1 : 0) ^ ((field - m_newest.field) & 1);
-			err = nucrt_submit_field(m_dev, pixels + second * pitch, pitch * 2, NUCRT_SRC_XRGB8888, NUCRT_JIT, field, second, nullptr);
+			err = nucrt_submit_field(m_dev, pixels + second * pitch, pitch * 2, NUCRT_SRC_XRGB8888, NUCRT_JIT, field, second, &m_sent_frame);
 		}
 		else
-			err = nucrt_submit(m_dev, pixels, pitch, NUCRT_SRC_XRGB8888, NUCRT_JIT, field, nullptr);
+			err = nucrt_submit(m_dev, pixels, pitch, NUCRT_SRC_XRGB8888, NUCRT_JIT, field, &m_sent_frame);
 	}
 
 	if (err == NUCRT_E_BUSY)
