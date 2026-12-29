@@ -142,6 +142,10 @@ inline uint64_t emusync::time_in_ns()
 #ifdef _WIN32
 	// Required by Windows 7, where clock_gettime doesn't call QueryPerformanceCounter
 	return osd_ticks() * ticks_to_ns;
+#elif defined(__APPLE__)
+	// The clock that nuCRT field times use. CLOCK_MONOTONIC follows network time
+	// here, so its rate can change.
+	return clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
 #else
 	struct timespec monotime;
 	clock_gettime(CLOCK_MONOTONIC, &monotime);
