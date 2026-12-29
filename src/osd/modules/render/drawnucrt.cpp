@@ -306,12 +306,15 @@ bool renderer_nucrt::set_mode(modeline const &mode)
 
 	nucrt_mode_result result = {};
 	int const err = try_mode(m, result);
+	if (err == NUCRT_E_GONE)
+	{
+		device_lost();
+		return false;
+	}
 	if (err)
 	{
 		osd_printf_error("nucrt: mode %dx%d%s refused: %s\n", mode.hactive, mode.vactive, mode.interlace ? "i" : "p",
 				result.message[0] ? result.message : nucrt_strerror(err));
-		if (err == NUCRT_E_GONE)
-			device_lost();
 		return false;
 	}
 
@@ -340,13 +343,11 @@ bool renderer_nucrt::set_mode(modeline const &mode)
 	m_sync.set_interlace(m_interlace);
 	m_have_newest = m_have_passed = false;
 
-	nucrt_field field;
-	if (check(nucrt_last_field(m_dev, &field), "no field yet"))
-	{
-		for (int i = 0; m_dev && i < 3; i++)
-			if (check(nucrt_wait_field(m_dev, field.field, 100, &field), "waiting for a field"))
-				register_field();
-	}
+	nucrt_field field = {};
+	nucrt_last_field(m_dev, &field);    // fails if none has been reported yet
+	for (int i = 0; m_dev && i < 3; i++)
+		if (check(nucrt_wait_field(m_dev, field.field, 100, &field), "waiting for a field"))
+			register_field();
 	return m_dev != nullptr;
 }
 
