@@ -155,7 +155,7 @@ const options_entry osd_options::s_option_entries[] =
 	{ OSDOPTION_MISTER_WINDOW,                   "0",              core_options::option_type::BOOLEAN,   "nogpu show client window (affects performace)" },
 	{ OSDOPTION_MISTER_FD_MARGIN,                "1.5",            core_options::option_type::FLOAT,     "nogpu security margin for automatic frame delay, in ms."},
 	{ OSDOPTION_MISTER_INTERLACED_FB,            "1",              core_options::option_type::BOOLEAN,   "nogpu blit odd/even lines separately."},
-	{ OSDOPTION_NUCRT_OUTPUT,                    "rgbs",           core_options::option_type::STRING,    "nuCRT output: rgbs (composite sync), rgsb (sync on green) or cvbs (composite video)" },
+	{ OSDOPTION_NUCRT_OPTIONS,                   "",               core_options::option_type::STRING,    "options for the nuCRT board while MAME runs, as name=value pairs separated by commas; 'nucrt help' lists them. Others stay as saved on the board" },
 	{ OSDOPTION_NUCRT_FORMAT,                    OSDOPTVAL_AUTO,   core_options::option_type::STRING,    "nuCRT pixel format: auto, rgb888 or rgb565" },
 	{ OSDOPTION_NUCRT_SERIAL,                    OSDOPTVAL_AUTO,   core_options::option_type::STRING,    "serial number of the nuCRT board to use, 'auto' for the first one, or 'sim' for a simulated one" },
 	{ OSDOPTION_NUCRT_MARGIN "(0.0-4.0)",        "1.0",            core_options::option_type::FLOAT,     "nuCRT initial safety margin for automatic frame delay, in ms; it adapts while running" },

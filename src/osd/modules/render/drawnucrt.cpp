@@ -57,6 +57,7 @@ constexpr double MARGIN_CAP   = 4.0;    // ms
 constexpr double MARGIN_STEP  = 0.25;   // ms added after late lines
 
 constexpr int REOPEN_FRAMES   = 120;    // how often to look for an unplugged board
+constexpr int MESSAGE_SIZE    = 256;    // the library asks for 200 or more
 
 
 class renderer_nucrt : public osd_renderer
@@ -99,7 +100,6 @@ private:
 	nucrt_caps          m_caps = {};
 	nucrt_format        m_format = NUCRT_FMT_RGB888;
 	bool                m_format_auto = true;
-	nucrt_output        m_output = NUCRT_OUT_RGBS;
 	int                 m_reopen = 0;
 
 	modeline            m_requested = {};           // what switchres last asked for
@@ -162,16 +162,12 @@ int renderer_nucrt::create()
 		return 1;
 	}
 
-	char const *const output = options().nucrt_output();
-	if (!strcmp(output, "rgbs"))
-		m_output = NUCRT_OUT_RGBS;
-	else if (!strcmp(output, "rgsb"))
-		m_output = NUCRT_OUT_RGSB;
-	else if (!strcmp(output, "cvbs"))
-		m_output = NUCRT_OUT_CVBS;
-	else
+	// only the library knows what the options are
+	char message[MESSAGE_SIZE] = "";
+	int const err = nucrt_check_options(options().nucrt_options(), message, sizeof(message));
+	if (err)
 	{
-		osd_printf_error("nucrt: unknown -nucrt_output %s (use rgbs, rgsb or cvbs)\n", output);
+		osd_printf_error("nucrt: -nucrt_options: %s\n", message[0] ? message : nucrt_strerror(err));
 		return 1;
 	}
 
@@ -222,6 +218,21 @@ bool renderer_nucrt::open_device()
 	osd_printf_verbose("nucrt: firmware %d, gateware %d, link %d Mbit/s, pixel clock %.3f-%.3f MHz, line rate %.2f-%.2f kHz\n",
 			m_caps.firmware, m_caps.gateware, m_caps.link_mbps,
 			m_caps.pclock_min / 1e6, m_caps.pclock_max / 1e6, m_caps.hfreq_min / 1e3, m_caps.hfreq_max / 1e3);
+
+	// The board drops these when it is closed, and what isn't named keeps its
+	// saved value. They have to be in place before the first mode.
+	char text[MESSAGE_SIZE] = "";
+	err = nucrt_set_options(m_dev, options().nucrt_options(), NUCRT_THIS_SESSION, text, sizeof(text));
+	if (err)
+	{
+		if (!m_reopen)
+			osd_printf_error("nucrt: can't set -nucrt_options: %s\n", text[0] ? text : nucrt_strerror(err));
+		nucrt_close(m_dev);
+		m_dev = nullptr;
+		return false;
+	}
+	err = nucrt_get_options(m_dev, NUCRT_IN_USE, text, sizeof(text));
+	osd_printf_verbose("nucrt: board options in use: %s\n", err ? nucrt_strerror(err) : text);
 
 	m_sync.set_timing_source([this] () { return register_field(); });
 	return true;
@@ -315,7 +326,6 @@ bool renderer_nucrt::set_mode(modeline const &mode)
 	m.vend       = mode.vend;
 	m.vtotal     = mode.vtotal;
 	m.interlace  = mode.interlace ? 1 : 0;
-	m.output     = m_output;
 	m.hsync_positive = mode.hsync ? 1 : 0;
 	m.vsync_positive = mode.vsync ? 1 : 0;
 
